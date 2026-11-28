@@ -4765,6 +4765,7 @@ void CBasePlayer::ClientDisconnect()
 	m_iNextClass = -1;
 	pev->playerclass = 0;
 	m_bIsObserver = 0;
+	has_disconnected = TRUE;
 }
 
 void CBasePlayer::AddObjectIcon( char *szIconName )
