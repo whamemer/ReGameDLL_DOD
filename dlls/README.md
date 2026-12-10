@@ -56,18 +56,34 @@ value becomes a variable of the build.
 | `SERVER_LIBRARY_NAME` | `dod` | Name of the library; the platform adds the suffix of the library naming scheme (`_amd64`, `_arm64`). |
 | `FIX_ENTITY_HASH_OVERFLOW` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
 | `FIX_CAPTURE_AREA_DIVIDE_BY_ZERO` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
+| `FIX_TALKMONSTER_NULL_CINE` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
+| `FIX_BREAKABLE_NO_GIB_MODEL` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
+| `FIX_SPEAKER_UNKNOWN_PRESET` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
+| `FIX_ANIMATION_INVALID_SEQUENCE` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
+| `FIX_SENTENCES_OVERFLOW` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
+| `FIX_FUNC_TANK_BARREL_NAN` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
+| `FIX_SAY_NON_ASCII` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
+| `FIX_SPECTATOR_KEEP_TARGET` | `ON` | A fix of a bug of the original game, see [below](#fixes-of-the-bugs-of-the-original-game). |
 | `DEFAULT_SV_ROLLANGLE` | `ON` | Xash3D starts with `sv_rollangle` 0 (GoldSrc with 2), so the view does not tilt in a strafe. The library sets 2 at start when the value is 0, see [Cvars of the engine](#cvars-of-the-engine-that-the-game-reads). |
 
 ## Fixes of the bugs of the original game
 
 The original library has bugs that this code base reproduces on purpose, because the restoration follows the binary. A fix of
 such a bug is **optional**: it sits behind a macro that is switched in `mod_options.txt` (see [Build options](#build-options)).
-With the option `OFF` the library behaves exactly like the original. Both fixes below are `ON` by default.
+With the option `OFF` the library behaves exactly like the original. All the fixes below are `ON` by default.
 
 | Option | The bug of the original | The fix |
 |--------|-------------------------|---------|
 | `FIX_ENTITY_HASH_OVERFLOW` | The hash of a classname (`CaseInsensitiveHash`) takes `% (size + 1)`, but the table of entities has only `size` elements, so an entity can be added one element behind the table. | The table gets one more element (`cbase.cpp`, `AddEntityHashValue`). |
 | `FIX_CAPTURE_AREA_DIVIDE_BY_ZERO` | The progress bar of a capture area divides by the number of players of the capturing team. When that team has left the area while the other one still stands in it, the number is 0 and the server dies with a division by zero. | The update of the progress bar is skipped when nobody of the capturing team is in the area (`CAreaCapture::Think`, `ReSendSwipeInfo`). |
+| `FIX_TALKMONSTER_NULL_CINE` | A talking monster in a scripted state without its `scripted_sequence` crashes the server when a player presses USE on it, `CTalkMonster::CanFollow` reads `m_pCine` without a check (hlsdk-portable 2d0ef99). | It does not follow the player then. |
+| `FIX_BREAKABLE_NO_GIB_MODEL` | A `func_breakable` of the material None without a gib model precaches an uninitialized pointer in `CBreakable::Precache` (hlsdk-portable 1866872). | The name starts as `NULL`, the breakable has no gibs then. |
+| `FIX_SPEAKER_UNKNOWN_PRESET` | A `speaker` with a preset above 12 reads an uninitialized string in `CSpeaker::SpeakerThink` (hlsdk-portable 52b067f). | The string starts empty, the speaker says nothing then. |
+| `FIX_ANIMATION_INVALID_SEQUENCE` | A negative sequence reads before the sequence table of the model, and `SetBlending` does not check the sequence at all (hlsdk-portable 63e3769). | A sequence below 0 is invalid too, `SetBlending` returns the value unchanged for an invalid one (`animation.cpp`). |
+| `FIX_SENTENCES_OVERFLOW` | The sentence 1537 of `sentences.txt` is written behind the table of the names in `SENTENCEG_Init` (hlsdk-portable cb51d2a). | The reading stops at the size of the table. |
+| `FIX_FUNC_TANK_BARREL_NAN` | A `func_tank` that aims at a target closer than the offset of its barrel takes the square root of a negative number in `CFuncTank::AdjustAnglesForBarrel` and gets a NaN angle (hlsdk-portable 1394637). | The barrel correction is skipped for such a target. |
+| `FIX_SAY_NON_ASCII` | A chat message of only non-ASCII letters (Cyrillic) is dropped as empty: `Host_Say` looks for a printable character with `isprint`, which is false for the bytes of UTF-8. | A byte of 0x80 and above counts as content (`client.cpp`). |
+| `FIX_SPECTATOR_KEEP_TARGET` | With `mp_forcecamera` or `mp_forcechasecam` (both `1` by default) `Observer_SetMode` drops a target of another team. A player of the spectator team has no team of his own, so he loses the target at every change of the camera mode and goes back to the first player. `Observer_FindNextPlayer` has the exception for the spectators, `Observer_SetMode` misses it. | The target is kept for a player of the spectator team (`observer.cpp`). |
 
 ### Adding a fix
 
@@ -403,6 +419,7 @@ empty is all), `noise2` (1 ends the game), `message`, `score_nextmap`, `score_ne
 * The 64-bit build follows hlsdk-portable: `MAKE_STRING` copies a string into the pool of the engine when it cannot be reached
   by a 32-bit offset, the save tables keep 32 bits in a file.
 * The dead code (`#if 0` blocks) of Half-Life is removed.
+* The angles of a client corpse (`ClCorpse`, `SpawnClientSideCorpse`) are written as plain bytes, not with `WRITE_ANGLE`: on Xash3D FWGS it lost the high bit and an angle of 180..360 arrived turned by 180 degrees (the corpse turned around or hung upside down). The bytes on the wire are the ones of GoldSrc.
 
 ---
 
@@ -464,19 +481,35 @@ waf (`wscript`), и CMake. `ON` определяет макрос `ИМЯ` дл�
 | `SERVER_LIBRARY_NAME` | `dod` | Имя библиотеки; платформа добавляет суффикс схемы именования (`_amd64`, `_arm64`). |
 | `FIX_ENTITY_HASH_OVERFLOW` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
 | `FIX_CAPTURE_AREA_DIVIDE_BY_ZERO` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
+| `FIX_TALKMONSTER_NULL_CINE` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
+| `FIX_BREAKABLE_NO_GIB_MODEL` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
+| `FIX_SPEAKER_UNKNOWN_PRESET` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
+| `FIX_ANIMATION_INVALID_SEQUENCE` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
+| `FIX_SENTENCES_OVERFLOW` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
+| `FIX_FUNC_TANK_BARREL_NAN` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
+| `FIX_SAY_NON_ASCII` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
+| `FIX_SPECTATOR_KEEP_TARGET` | `ON` | Исправление бага оригинальной игры, см. [ниже](#исправления-багов-оригинальной-игры). |
 | `DEFAULT_SV_ROLLANGLE` | `ON` | Xash3D стартует с `sv_rollangle` 0 (GoldSrc с 2), поэтому в стрейфе вид не наклоняется. Библиотека при старте ставит 2, если значение 0, см. [Квары движка](#квары-движка-которые-читает-игра). |
 
 ## Исправления багов оригинальной игры
 
 В оригинальной библиотеке есть баги, которые этот код воспроизводит намеренно, потому что восстановление следует бинарному
 файлу. Исправление такого бага **необязательно**: оно стоит за макросом, который включается в `mod_options.txt` (см.
-[Параметры сборки](#параметры-сборки)). С параметром `OFF` библиотека ведёт себя в точности как оригинал. Оба исправления
+[Параметры сборки](#параметры-сборки)). С параметром `OFF` библиотека ведёт себя в точности как оригинал. Все исправления
 ниже по умолчанию `ON`.
 
 | Параметр | Баг оригинала | Исправление |
 |----------|---------------|-------------|
 | `FIX_ENTITY_HASH_OVERFLOW` | Хеш имени класса (`CaseInsensitiveHash`) берёт `% (size + 1)`, но в таблице сущностей только `size` элементов, поэтому сущность может оказаться записанной на один элемент за таблицей. | В таблице на один элемент больше (`cbase.cpp`, `AddEntityHashValue`). |
 | `FIX_CAPTURE_AREA_DIVIDE_BY_ZERO` | Полоса прогресса зоны захвата делит на число игроков захватывающей команды. Если эта команда ушла из зоны, а другая ещё стоит в ней, число равно 0, и сервер падает с делением на ноль. | Обновление полосы прогресса пропускается, если в зоне никого из захватывающей команды нет (`CAreaCapture::Think`, `ReSendSwipeInfo`). |
+| `FIX_TALKMONSTER_NULL_CINE` | Говорящий монстр в скриптовом состоянии без своего `scripted_sequence` роняет сервер, когда игрок нажимает на него USE: `CTalkMonster::CanFollow` читает `m_pCine` без проверки (hlsdk-portable 2d0ef99). | Тогда он не идёт за игроком. |
+| `FIX_BREAKABLE_NO_GIB_MODEL` | `func_breakable` из материала None без модели обломков прекэширует неинициализированный указатель в `CBreakable::Precache` (hlsdk-portable 1866872). | Имя изначально `NULL`, тогда обломков нет. |
+| `FIX_SPEAKER_UNKNOWN_PRESET` | `speaker` с пресетом больше 12 читает неинициализированную строку в `CSpeaker::SpeakerThink` (hlsdk-portable 52b067f). | Строка изначально пустая, тогда он ничего не говорит. |
+| `FIX_ANIMATION_INVALID_SEQUENCE` | Отрицательная секвенция читает данные перед таблицей секвенций модели, а `SetBlending` вообще не проверяет секвенцию (hlsdk-portable 63e3769). | Секвенция меньше 0 тоже неверная, для неверной `SetBlending` возвращает значение без изменений (`animation.cpp`). |
+| `FIX_SENTENCES_OVERFLOW` | Фраза 1537 из `sentences.txt` записывается за таблицей имён в `SENTENCEG_Init` (hlsdk-portable cb51d2a). | Чтение останавливается на размере таблицы. |
+| `FIX_FUNC_TANK_BARREL_NAN` | `func_tank`, целящийся в цель ближе смещения своего ствола, берёт квадратный корень из отрицательного числа в `CFuncTank::AdjustAnglesForBarrel` и получает угол NaN (hlsdk-portable 1394637). | Для такой цели поправка на ствол пропускается. |
+| `FIX_SAY_NON_ASCII` | Сообщение чата только из не-ASCII букв (кириллица) отбрасывается как пустое: `Host_Say` ищет печатный символ через `isprint`, который ложен для байтов UTF-8. | Байт 0x80 и выше считается содержимым (`client.cpp`). |
+| `FIX_SPECTATOR_KEEP_TARGET` | При `mp_forcecamera` или `mp_forcechasecam` (оба по умолчанию `1`) `Observer_SetMode` сбрасывает цель из другой команды. У игрока команды наблюдателей своей команды нет, поэтому он теряет цель при каждой смене режима камеры и возвращается к первому игроку. В `Observer_FindNextPlayer` исключение для наблюдателей есть, в `Observer_SetMode` его нет. | Игрок команды наблюдателей сохраняет цель (`observer.cpp`). |
 
 ### Как добавить исправление
 
@@ -809,3 +842,4 @@ Defeat берётся из кода оружия, а урон трёх раке�
 * 64-битная сборка следует hlsdk-portable: `MAKE_STRING` копирует строку в пул движка, когда до неё нельзя дотянуться 32-битным
   смещением, таблицы сохранения хранят в файле 32 бита.
 * Мёртвый код (блоки `#if 0`) Half-Life удалён.
+* Углы трупа на клиенте (`ClCorpse`, `SpawnClientSideCorpse`) пишутся простыми байтами, а не `WRITE_ANGLE`: на Xash3D FWGS он терял старший бит, и угол 180..360 приходил повёрнутым на 180 градусов (труп разворачивался или висел вниз головой). Байты в сообщении те же, что в GoldSrc.

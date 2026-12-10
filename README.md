@@ -74,7 +74,7 @@ GCC or Clang) and either Python 3 (waf) or CMake 3.10 or newer.
 ### Options
 `mod_options.txt` holds the options of the build, both build systems read it. `GAMEDIR`, `SERVER_INSTALL_DIR` and
 `SERVER_LIBRARY_NAME` say where the library is installed and how it is called (they must match `liblist.gam` / `gameinfo.txt`).
-Every fix of a bug of the original game has its own macro (`FIX_ENTITY_HASH_OVERFLOW`, `FIX_CAPTURE_AREA_DIVIDE_BY_ZERO`), both
+Every fix of a bug of the original game has its own macro (for example `FIX_ENTITY_HASH_OVERFLOW` or `FIX_SAY_NON_ASCII`), all
 are `ON`. Set one to `OFF` to get the behavior of the original. They are described in
 [dlls/README.md](dlls/README.md#fixes-of-the-bugs-of-the-original-game). `DEFAULT_SV_ROLLANGLE` (`ON`) makes the library set
 the view tilt of the strafe, see the [Notes](#notes). waf reads the file at `./waf configure`, run it again after a change.
@@ -223,8 +223,8 @@ git clone https://github.com/whamemer/ReGameDLL_DOD --recursive
 ### Параметры
 `mod_options.txt` содержит параметры сборки, его читают обе системы сборки. `GAMEDIR`, `SERVER_INSTALL_DIR` и
 `SERVER_LIBRARY_NAME` говорят, куда устанавливается библиотека и как она называется (они должны совпадать с `liblist.gam` /
-`gameinfo.txt`). У каждого исправления бага оригинальной игры есть свой макрос (`FIX_ENTITY_HASH_OVERFLOW`,
-`FIX_CAPTURE_AREA_DIVIDE_BY_ZERO`), оба `ON`. Поставьте `OFF`, чтобы получить поведение оригинала. Они описаны в
+`gameinfo.txt`). У каждого исправления бага оригинальной игры есть свой макрос (например `FIX_ENTITY_HASH_OVERFLOW`
+или `FIX_SAY_NON_ASCII`), все они `ON`. Поставьте `OFF`, чтобы получить поведение оригинала. Они описаны в
 [dlls/README.md](dlls/README.md#исправления-багов-оригинальной-игры). `DEFAULT_SV_ROLLANGLE` (`ON`) заставляет библиотеку
 включить наклон вида в стрейфе, см. [Примечания](#примечания). waf читает файл при `./waf configure`, после правки запустите
 его снова.
