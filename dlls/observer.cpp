@@ -304,7 +304,12 @@ void CBasePlayer::Observer_SetMode( int iMode )
 			m_hObserverTarget = NULL;
 		else if( ( ( CBasePlayer * ) pEnt )->has_disconnected || pEnt->pev->iuser1 > 0 || ( pEnt->pev->effects & EF_NODRAW ) )
 			m_hObserverTarget = NULL;
-		else if( forcecamera != 0 && pEnt->pev->team != pev->team )
+		else if( forcecamera != 0 && pEnt->pev->team != pev->team
+#if defined( FIX_SPECTATOR_KEEP_TARGET )
+			// a spectator may watch any team, as in Observer_FindNextPlayer
+			&& pev->team != TEAM_SPECTATOR
+#endif
+			)
 			m_hObserverTarget = NULL;
 	}
 
